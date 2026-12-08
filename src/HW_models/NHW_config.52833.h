@@ -124,11 +124,15 @@
 [47] = "SPIM3",\
 }}
 
+#define NHW_FICR_PART         0x52833
+#define NHW_FICR_CODEPAGESIZE (4*1024)
+#define NHW_FICR_CODESIZE     128 /* Number of pages */
+
 #define NHW_NVMC_UICR_TOTAL_INST 1
 #define NHW_NVMC_HAS_ERASEREGS 1
 #define NHW_FLASH_START_ADDR {0x00000000}
-#define NHW_FLASH_PAGESIZE {(4*1024)}
-#define NHW_FLASH_N_PAGES {128}
+#define NHW_FLASH_PAGESIZE {NHW_FICR_CODEPAGESIZE}
+#define NHW_FLASH_N_PAGES  {NHW_FICR_CODESIZE}
 #define NHW_UICR_SIZE {776 /*64*4*/ /*bytes*/}
         /* In case somebody tries to access the UICR registers, we book
          * more space than its actual flash area (64*4)*/

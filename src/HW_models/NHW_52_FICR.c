@@ -33,12 +33,8 @@ NRF_FICR_Type NRF_FICR_regs;
 static void nhw_52_ficr_init(void) {
   memset(&NRF_FICR_regs, 0xFF, sizeof(NRF_FICR_regs));
 
-#define FLASH_PAGE_SIZE (4*1024)
-#define FLASH_N_PAGES    128
-#define FLASH_SIZE (FLASH_N_PAGES*FLASH_PAGE_SIZE)
-
-  NRF_FICR_regs.CODEPAGESIZE = FLASH_PAGE_SIZE;
-  NRF_FICR_regs.CODESIZE     = FLASH_N_PAGES;
+  NRF_FICR_regs.CODEPAGESIZE = NHW_FICR_CODEPAGESIZE;
+  NRF_FICR_regs.CODESIZE     = NHW_FICR_CODESIZE;
 
   NRF_FICR_regs.DEVICEID[0] = (bs_random_uint32() & 0xFFFFFF00) + bsim_args_get_global_device_nbr();
   NRF_FICR_regs.DEVICEID[1] = bs_random_uint32();
@@ -51,7 +47,7 @@ static void nhw_52_ficr_init(void) {
     NRF_FICR_regs.IR[i] = bs_random_uint32();
   }
 
-  NRF_FICR_regs.INFO.PART = 0x52833;
+  NRF_FICR_regs.INFO.PART = NHW_FICR_PART;
   NRF_FICR_regs.INFO.VARIANT = 0x41414230;
   NRF_FICR_regs.PRODTEST[0] = 0xBB42319F;
   NRF_FICR_regs.PRODTEST[1] = 0xBB42319F;
