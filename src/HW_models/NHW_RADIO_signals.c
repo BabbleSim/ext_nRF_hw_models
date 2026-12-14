@@ -38,12 +38,19 @@ static const ptrdiff_t radio_int_pdiff =
 static uint nhw_RADIO_dppi_map[NHW_RADIO_TOTAL_INST] = NHW_RADIO_DPPI_MAP;
 #endif
 static uint32_t RADIO_INTEN[NHW_RADIO_N_INT]; //interrupt enable
+#if NHW_RADIO_IS_54
+/* Interrupt enable for the INTENSETx1/INTENCLRx1 registers */
+static uint32_t RADIO_INTEN1[NHW_RADIO_N_INT];
+#endif
 extern NRF_RADIO_Type NRF_RADIO_regs;
 
 extern void nhw_RADIO_fake_task_TRXEN_TIFS(void);
 
 void nhwra_signalif_reset(void){
   memset(RADIO_INTEN, 0, sizeof(RADIO_INTEN));
+#if NHW_RADIO_IS_54
+  memset(RADIO_INTEN1, 0, sizeof(RADIO_INTEN1));
+#endif
 }
 
 static void nhw_RADIO_eval_interrupt(uint inst) {
@@ -102,7 +109,7 @@ static void nhw_RADIO_eval_interrupt(uint inst) {
     RADIO_CHECK_INTERRUPT(CTEPRESENT, RADIO_INTEN[i], 00)
 #endif
 #if defined(RADIO_INTENSET01_PLLREADY_Msk)
-    RADIO_CHECK_INTERRUPT(PLLREADY, RADIO_INTEN[i], 01)
+    RADIO_CHECK_INTERRUPT(PLLREADY, RADIO_INTEN1[i], 01)
 #endif
 
     hw_irq_ctrl_toggle_level_irq_line_if(&radio_int_line[i],
@@ -125,6 +132,20 @@ void nhw_RADIO_regw_sideeffects_INTENSET(unsigned int int_l) {
   }
 }
 
+void nhw_RADIO_regw_sideeffects_INTENSET1(unsigned int int_l) {
+#if NHW_RADIO_IS_54
+  uint32_t *INTENSET1 = (uint32_t *)((uintptr_t)&NRF_RADIO_regs.INTENSET01 + int_l*radio_int_pdiff);
+
+  if (*INTENSET1) {
+    RADIO_INTEN1[int_l] |= *INTENSET1;
+    *INTENSET1 = RADIO_INTEN1[int_l];
+    nhw_RADIO_eval_interrupt(0);
+  }
+#else
+  (void) int_l;
+#endif
+}
+
 void nhw_RADIO_regw_sideeffects_INTENCLR(unsigned int int_l) {
 #if NHW_RADIO_IS_54
   uint32_t *INTENSET = (uint32_t *)((uintptr_t)&NRF_RADIO_regs.INTENSET00 + int_l*radio_int_pdiff);
@@ -140,6 +161,22 @@ void nhw_RADIO_regw_sideeffects_INTENCLR(unsigned int int_l) {
     *INTENCLR = 0;
     nhw_RADIO_eval_interrupt(0);
   }
+}
+
+void nhw_RADIO_regw_sideeffects_INTENCLR1(unsigned int int_l) {
+#if NHW_RADIO_IS_54
+  uint32_t *INTENSET1 = (uint32_t *)((uintptr_t)&NRF_RADIO_regs.INTENSET01 + int_l*radio_int_pdiff);
+  uint32_t *INTENCLR1 = (uint32_t *)((uintptr_t)&NRF_RADIO_regs.INTENCLR01 + int_l*radio_int_pdiff);
+
+  if (*INTENCLR1) {
+    RADIO_INTEN1[int_l] &= ~*INTENCLR1;
+    *INTENSET1 = RADIO_INTEN1[int_l];
+    *INTENCLR1 = 0;
+    nhw_RADIO_eval_interrupt(0);
+  }
+#else
+  (void) int_l;
+#endif
 }
 
 NHW_SIDEEFFECTS_EVENTS(RADIO)

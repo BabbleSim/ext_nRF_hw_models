@@ -46,6 +46,8 @@ void nhw_RADIO_regw_sideeffects_TASKS_SOFTRESET(void);
 void nhw_RADIO_regw_sideeffects_TASKS_PLLEN(void);
 void nhw_RADIO_regw_sideeffects_INTENSET(unsigned int int_l);
 void nhw_RADIO_regw_sideeffects_INTENCLR(unsigned int int_l);
+void nhw_RADIO_regw_sideeffects_INTENSET1(unsigned int int_l);
+void nhw_RADIO_regw_sideeffects_INTENCLR1(unsigned int int_l);
 void nhw_RADIO_regw_sideeffects_EVENTS_all(unsigned int inst);
 void nhw_RADIO_regw_sideeffects_SUBSCRIBE_TXEN(unsigned int);
 void nhw_RADIO_regw_sideeffects_SUBSCRIBE_RXEN(unsigned int);
