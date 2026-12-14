@@ -463,6 +463,7 @@ static void abort_if_needed(void) {
    */
   if ( radio_sub_state == RX_WAIT_FOR_ADDRESS_END ){
     //we answer immediately to the phy rejecting the packet
+    hwll_note_radio_phy_time(hwll_get_last_phy_time(), false);
     p2G4_dev_rxv2_cont_after_addr_nc_b(false, NULL);
     radio_sub_state = SUB_STATE_INVALID;
   }
@@ -919,9 +920,25 @@ static void handle_Tx_response(int ret){
     hwll_disconnect_phy_and_exit();
   } else if (ret == P2G4_MSG_TX_END) {
     bs_time_t end_time = hwll_dev_time_from_phy(tx_status.tx_resp.end_time);
+    hwll_note_radio_phy_time(tx_status.tx_resp.end_time, false);
     phy_sync_ctrl_set_last_phy_sync_time(end_time);
     //The main machine was already pre-programmed at the Tx Start, no need to do anything else now
+#ifdef P2G4_MSG_WAKE_REEVAL
+  } else if (ret == P2G4_MSG_WAKE_REEVAL) {
+    bs_time_t time;
+
+    if (p2G4_dev_pick_wake_reeval_time_nc(&time) != 0) {
+      hwll_disconnect_phy_and_exit();
+    }
+
+    hwll_note_radio_phy_time(time, true);
+    abort_next_recheck_time = BS_MAX(nsi_hws_get_time(), hwll_dev_time_from_phy(time));
+    phy_sync_ctrl_set_last_phy_sync_time(abort_next_recheck_time);
+    abort_fsm_state = Tx_Abort_reeval;
+    nhwra_set_Timer_abort_reeval(abort_next_recheck_time);
+#endif
   } else if ( ret == P2G4_MSG_ABORTREEVAL ) {
+    hwll_note_radio_phy_time(hwll_phy_time_from_dev(abort_next_recheck_time), true);
     phy_sync_ctrl_set_last_phy_sync_time(abort_next_recheck_time);
     abort_fsm_state = Tx_Abort_reeval;
     nhwra_set_Timer_abort_reeval(abort_next_recheck_time);
@@ -1238,12 +1255,31 @@ static void Rx_handle_address_end_response(bs_time_t address_time) {
  * Handle all possible responses from the phy to a Rx request
  */
 static void handle_Rx_response(int ret){
+  if (ret == P2G4_MSG_RXV2_END) {
+    hwll_note_radio_phy_time(rx_status.rx_resp.end_time, false);
+  }
+
   if (ret == -1) {
     bs_trace_raw_manual_time(3,nsi_hws_get_time(),"Communication with the phy closed during Rx\n");
     hwll_disconnect_phy_and_exit();
 
+#ifdef P2G4_MSG_WAKE_REEVAL
+  } else if (ret == P2G4_MSG_WAKE_REEVAL) {
+    bs_time_t time;
+
+    if (p2G4_dev_pick_wake_reeval_time_nc(&time) != 0) {
+      hwll_disconnect_phy_and_exit();
+    }
+
+    hwll_note_radio_phy_time(time, true);
+    abort_next_recheck_time = BS_MAX(nsi_hws_get_time(), hwll_dev_time_from_phy(time));
+    phy_sync_ctrl_set_last_phy_sync_time(abort_next_recheck_time);
+    abort_fsm_state = Rx_Abort_reeval;
+    nhwra_set_Timer_abort_reeval(abort_next_recheck_time);
+#endif
   } else if (ret == P2G4_MSG_ABORTREEVAL) {
 
+    hwll_note_radio_phy_time(hwll_phy_time_from_dev(abort_next_recheck_time), true);
     phy_sync_ctrl_set_last_phy_sync_time(abort_next_recheck_time);
     abort_fsm_state = Rx_Abort_reeval;
     nhwra_set_Timer_abort_reeval( BS_MAX(abort_next_recheck_time,nsi_hws_get_time()) );
@@ -1251,6 +1287,7 @@ static void handle_Rx_response(int ret){
   } else  if ((ret == P2G4_MSG_RXV2_ADDRESSFOUND) && (radio_state == RAD_RX /*if we havent aborted*/)) {
 
     bs_time_t addres_time = hwll_dev_time_from_phy(rx_status.rx_resp.rx_time_stamp); //this is the end of the sync word in air time
+    hwll_note_radio_phy_time(rx_status.rx_resp.rx_time_stamp, true);
     phy_sync_ctrl_set_last_phy_sync_time(addres_time);
     Rx_handle_address_end_response(addres_time);
 
@@ -1472,6 +1509,7 @@ static void Rx_Addr_received(void) {
   if ( accept_packet ){ /* Always true for CodedPhy FEC1 */
     handle_Rx_response(ret);
   } else {
+    hwll_note_radio_phy_time(hwll_get_last_phy_time(), false);
     //We said we don't want to continue => there will be no response (ret==0 always). We just close the reception like if the phy finished on its own even though we finished it
 
     //We do what would correspond to Rx_handle_end_response() as it won't get called
@@ -1569,6 +1607,7 @@ static void handle_CCA_response(int ret){
     hwll_disconnect_phy_and_exit();
   } else if ( ret == P2G4_MSG_CCA_END  ) {
     bs_time_t end_time = hwll_dev_time_from_phy(cca_status.cca_resp.end_time);
+    hwll_note_radio_phy_time(cca_status.cca_resp.end_time, false);
     phy_sync_ctrl_set_last_phy_sync_time( end_time );
     cca_status.CCA_end_time = end_time;
     if (radio_state == RAD_CCA_ED) { /*if we haven't aborted*/
@@ -1576,6 +1615,7 @@ static void handle_CCA_response(int ret){
     }
     CCA_handle_end_response();
   } else if ( ret == P2G4_MSG_ABORTREEVAL ) {
+    hwll_note_radio_phy_time(hwll_phy_time_from_dev(abort_next_recheck_time), true);
     phy_sync_ctrl_set_last_phy_sync_time(abort_next_recheck_time);
     abort_fsm_state = CCA_Abort_reeval;
     nhwra_set_Timer_abort_reeval(abort_next_recheck_time);

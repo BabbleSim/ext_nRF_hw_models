@@ -18,6 +18,24 @@
  * device will crash with a "not connected" error
  */
 static bool nosim;
+static bs_time_t phy_time;
+static bool radio_response_pending;
+
+void hwll_note_radio_phy_time(bs_time_t time, bool response_pending)
+{
+  phy_time = time;
+  radio_response_pending = response_pending;
+}
+
+bs_time_t hwll_get_last_phy_time(void)
+{
+  return phy_time;
+}
+
+bool hwll_radio_response_pending(void)
+{
+  return radio_response_pending;
+}
 
 void hwll_set_nosim(bool new_nosim){
   nosim = new_nosim;
@@ -77,6 +95,7 @@ void hwll_sync_time_with_phy(bs_time_t d_time) {
     bs_trace_raw_manual_time(3, d_time, "The phy disconnected us\n");
     hwll_disconnect_phy_and_exit();
   }
+  phy_time = wait.end;
 }
 
 /**
@@ -86,19 +105,53 @@ void hwll_sync_time_with_phy(bs_time_t d_time) {
  * Actual HW models are not expected to use it, instead they should rely
  * on the time machine auto-synchronization mechanism.
  */
-void hwll_wait_for_phy_simu_time(bs_time_t phy_time){
+void hwll_wait_for_phy_simu_time(bs_time_t time){
   if (nosim)
     return;
 
   pb_wait_t wait;
 
-  wait.end = phy_time;
+  wait.end = time;
 
   if ( p2G4_dev_req_wait_nc_b(&wait) != 0 ){
     bs_trace_raw_manual_time(3, phy_time, "The phy disconnected us\n");
     hwll_disconnect_phy_and_exit();
   }
+  phy_time = wait.end;
 }
+
+#ifdef PB_WAITV2_WAKEABLE
+bs_time_t hwll_wait_wakeable(bs_time_t deadline)
+{
+  pb_waitv2_t wait = { .end = deadline, .options = PB_WAITV2_WAKEABLE };
+  pb_waitv2_done_t done;
+
+  if (p2G4_dev_req_waitv2_nc_b(&wait, &done) != 0) {
+    hwll_disconnect_phy_and_exit();
+  }
+
+  phy_time = done.end;
+  return phy_time;
+}
+
+void hwll_enable_radio_wake(void)
+{
+#ifdef P2G4_MSG_RADIO_WAKE_ENABLE
+  if (p2G4_dev_enable_radio_wake_nc() != 0) {
+    hwll_disconnect_phy_and_exit();
+  }
+#endif
+}
+
+void hwll_send_wake(unsigned int device)
+{
+  pb_wake_t wake = { .device = device };
+
+  if (p2G4_dev_req_wake_nc(&wake) != 0) {
+    hwll_disconnect_phy_and_exit();
+  }
+}
+#endif
 
 /**
  * Connect to the phy
