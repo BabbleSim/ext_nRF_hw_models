@@ -28,6 +28,13 @@ bs_time_t hwll_dev_time_from_phy(bs_time_t phy_t);
 void hwll_sync_time_with_phy(bs_time_t d_t);
 void hwll_wait_for_phy_simu_time(bs_time_t phy_time);
 
+void hwll_note_radio_phy_time(bs_time_t time, bool response_pending);
+bs_time_t hwll_get_last_phy_time(void);
+bool hwll_radio_response_pending(void);
+bs_time_t hwll_wait_wakeable(bs_time_t deadline);
+void hwll_enable_radio_wake(void);
+void hwll_send_wake(unsigned int device);
+
 #ifdef __cplusplus
 }
 #endif
